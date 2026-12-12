@@ -795,13 +795,13 @@ number(<<$e, Rest/binary>>, Handler, Acc, [zero|Stack], Config) ->
 number(<<$E, Rest/binary>>, Handler, Acc, [zero|Stack], Config) ->
     number(Rest, Handler, [Acc, $., $0, $e], [e|Stack], Config);
 number(<<>>, Handler, Acc, [State|Stack], Config=#config{stream=false}) ->
-    NumType = case State of
-        zero -> integer;
-        integer -> integer;
-        decimal -> float;
-        exp -> float
-    end,
-    finish_number(<<>>, Handler, {NumType, iolist_to_binary(Acc)}, Stack, Config);
+    case State of
+        zero -> finish_number(<<>>, Handler, {integer, iolist_to_binary(Acc)}, Stack, Config);
+        integer -> finish_number(<<>>, Handler, {integer, iolist_to_binary(Acc)}, Stack, Config);
+        decimal -> finish_number(<<>>, Handler, {float, iolist_to_binary(Acc)}, Stack, Config);
+        exp -> finish_number(<<>>, Handler, {float, iolist_to_binary(Acc)}, Stack, Config);
+        _ -> ?error(number, <<>>, Handler, Acc, Stack, Config)
+    end;
 number(<<>>, Handler, Acc, Stack, Config) ->
     incomplete(number, <<>>, Handler, Acc, Stack, Config);
 number(Bin, Handler, Acc, [State|Stack], Config) ->
@@ -1854,6 +1854,10 @@ error_test_() ->
         {"exp error", <<"1e1"/utf8, 0>>},
         {"exp error", <<"1.0e1"/utf8, 0>>},
         {"exp error", <<"1.e"/utf8>>},
+        {"unfinished negative error", <<"-"/utf8>>},
+        {"unfinished initialdecimal error", <<"2."/utf8>>},
+        {"unfinished e error", <<"1e"/utf8>>},
+        {"unfinished ex error", <<"1e+"/utf8>>},
         {"true error", <<"tru"/utf8, 0>>},
         {"false error", <<"fals"/utf8, 0>>},
         {"null error", <<"nul"/utf8, 0>>},
